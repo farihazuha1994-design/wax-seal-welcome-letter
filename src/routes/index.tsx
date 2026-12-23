@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
+import { Countdown } from "@/components/Countdown";
 import { Envelope } from "@/components/Envelope";
 import { Monogram } from "@/components/Monogram";
 import { Petals } from "@/components/Petals";
@@ -129,6 +130,10 @@ function Index() {
                 <p className="mt-5 text-lg tracking-[0.28em]">10 · 01 · 2027</p>
                 <p className="eyebrow mt-2 text-xs text-muted-foreground">Vijayawada</p>
               </Reveal>
+
+              <Reveal i={3} className="mt-10">
+                <Countdown />
+              </Reveal>
             </header>
 
             <div className="ornament my-14" />
@@ -164,7 +169,7 @@ function Index() {
                 {events.map((e) => (
                   <li key={e.name} className="py-9 first:pt-2 last:pb-2">
                     <p className="text-base text-muted-foreground italic">{e.note}</p>
-                    <h3 className="mt-1 font-script text-[2.6rem] leading-tight font-normal">
+                    <h3 className="mt-1 font-script text-[2.1rem] leading-tight font-normal">
                       {e.name}
                     </h3>
                     <dl className="mx-auto mt-5 grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-y border-accent/60 py-3">

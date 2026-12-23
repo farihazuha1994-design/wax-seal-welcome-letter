@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import flap from "@/assets/envelope-flap.webp.asset.json";
 import pocket from "@/assets/envelope-pocket.webp.asset.json";
@@ -7,8 +7,11 @@ import { Monogram } from "@/components/Monogram";
 
 type Stage = "closed" | "opening" | "peek" | "sliding" | "leaving" | "gone";
 
-/** How far (px) the card must be pulled up before it lets go and opens. */
-export const SLIDE_THRESHOLD = 60;
+/** How far (px) the card must be pulled up before it lets go and opens: a small slide is enough. */
+export const SLIDE_THRESHOLD = 24;
+
+/** If the guest hasn't slid the card after this long (ms), it opens by itself. */
+export const AUTO_OPEN_MS = 6000;
 
 /**
  * Full-screen sealed envelope, opened in steps: (1) tapping the wax seal lifts the flap and the
@@ -17,9 +20,8 @@ export const SLIDE_THRESHOLD = 60;
  */
 export function Envelope({ onOpened }: { onOpened: () => void }) {
   const [stage, setStage] = useState<Stage>("closed");
-  const [pull, setPull] = useState(0);
   const [dragging, setDragging] = useState(false);
-  const startY = useRef(0);
+  const layerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (stage === "gone") return;
@@ -39,7 +41,7 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
       const t = setTimeout(() => {
         setStage("leaving");
         onOpened();
-      }, 1700);
+      }, 900);
       return () => clearTimeout(t);
     }
     if (stage === "leaving") {
@@ -49,54 +51,87 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
     return undefined;
   }, [stage, onOpened]);
 
+  // Step 2: the card follows the finger anywhere on the screen. The pull is written straight to a
+  // CSS variable so the card moves with the finger without re-drawing the whole envelope.
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (stage !== "peek" || !layer) return undefined;
+    let active = false;
+    let id = -1;
+    let startY = 0;
+    let pull = 0;
+    const down = (e: PointerEvent) => {
+      if (active) return;
+      active = true;
+      id = e.pointerId;
+      startY = e.clientY;
+      pull = 0;
+      setDragging(true);
+    };
+    const move = (e: PointerEvent) => {
+      if (!active || e.pointerId !== id) return;
+      pull = Math.max(-320, Math.min(12, e.clientY - startY));
+      layer.style.setProperty("--pull", `${pull}px`);
+    };
+    const end = (e: PointerEvent) => {
+      if (!active || e.pointerId !== id) return;
+      active = false;
+      setDragging(false);
+      if (pull <= -SLIDE_THRESHOLD) setStage("sliding");
+      else layer.style.setProperty("--pull", "0px");
+    };
+    layer.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      layer.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, [stage]);
+
+  // The timer: a guest who doesn't slide still gets to the card. It waits while a finger is down.
+  useEffect(() => {
+    if (stage !== "peek" || dragging) return undefined;
+    const t = setTimeout(() => setStage("sliding"), AUTO_OPEN_MS);
+    return () => clearTimeout(t);
+  }, [stage, dragging]);
+
   if (stage === "gone") return null;
 
   const open = () => {
     setStage("opening");
   };
 
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (stage !== "peek" || (e.target as Element).closest("button")) return;
-    startY.current = e.clientY;
-    setDragging(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!dragging) return;
-    setPull(Math.max(-320, Math.min(16, e.clientY - startY.current)));
-  };
-  const onPointerEnd = () => {
-    if (!dragging) return;
-    setDragging(false);
-    if (pull <= -SLIDE_THRESHOLD) setStage("sliding");
-    setPull(0);
-  };
-
   const opened = stage !== "closed";
   const slid = stage === "sliding" || stage === "leaving";
   const leaving = stage === "leaving";
   const peek = stage === "peek";
-  const cardShift = slid ? "translateY(-3%)" : peek ? `translateY(calc(20% + ${pull}px))` : "translateY(26%)";
+  const cardShift = slid ? "translateY(-3%)" : peek ? "translateY(calc(20% + var(--pull, 0px)))" : "translateY(26%)";
+  const pocketShift = slid ? "translateY(78%)" : peek ? "translateY(calc(var(--pull, 0px) * -0.35))" : "none";
 
   return (
     <div
+      ref={layerRef}
       data-stage={stage}
-      className="env-layer fixed inset-0 z-50 flex justify-center bg-(image:--gradient-backdrop)"
-      style={{ opacity: leaving ? 0 : 1, pointerEvents: leaving ? "none" : "auto" }}
+      className="env-layer fixed inset-0 z-50 flex touch-none justify-center bg-(image:--gradient-backdrop) select-none"
+      style={{
+        opacity: leaving ? 0 : 1,
+        pointerEvents: leaving ? "none" : "auto",
+        ...(peek ? { cursor: dragging ? "grabbing" : "grab" } : {}),
+      }}
     >
       <div
-        className="relative h-dvh w-full max-w-[460px] touch-none overflow-hidden bg-(image:--gradient-envelope) shadow-2xl select-none"
-        style={{ perspective: "1200px", cursor: peek ? (dragging ? "grabbing" : "grab") : undefined }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
+        className="relative h-dvh w-full max-w-[460px] overflow-hidden bg-(image:--gradient-envelope) shadow-2xl"
+        style={{ perspective: "1200px" }}
       >
         {/* The card, tucked inside the pocket until the envelope opens */}
         <div
           aria-hidden="true"
           className="env-card absolute inset-x-[7%] top-[12%] z-[5] h-[80%] rounded-t-[999px] rounded-b-md border border-primary/80 p-1.5 shadow-(--shadow-soft)"
-          style={{ transform: cardShift, transition: dragging ? "none" : undefined }}
+          style={{ transform: cardShift, ...(dragging ? { transition: "none" } : {}) }}
         >
           <div className="flex h-full flex-col items-center rounded-t-[999px] rounded-b-sm border border-accent/60 bg-(image:--gradient-card) px-4 pt-[9vh] text-center">
             <p lang="ar" dir="rtl" className="font-arabic text-[1.35rem] leading-loose text-accent">
@@ -112,8 +147,8 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
         </div>
 
         <div
-          className="env-layer pointer-events-none absolute inset-0 z-10"
-          style={{ transform: slid ? "translateY(78%)" : "none" }}
+          className="env-pocket pointer-events-none absolute inset-0 z-10"
+          style={{ transform: pocketShift, ...(dragging ? { transition: "none" } : {}) }}
         >
           <img
             src={pocket.url}
@@ -154,6 +189,7 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
           style={{
             transform: `translate(-50%, -50%) scale(${opened ? 1.3 : 1})`,
             opacity: opened ? 0 : 1,
+            pointerEvents: opened ? "none" : "auto",
           }}
         >
           <img src={seal.url} alt="" className="block w-full brightness-[0.85]" />
