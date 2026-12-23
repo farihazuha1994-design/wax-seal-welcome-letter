@@ -68,32 +68,35 @@
 
 :root {
   --radius: 0.25rem;
-  /* Wine, ivory and antique gold */
-  --background: oklch(0.975 0.014 85);
-  --foreground: oklch(0.34 0.115 18);
-  --card: oklch(0.99 0.008 85);
+  /* Deep wine red and antique gold */
+  --background: oklch(0.18 0.068 18);
+  --foreground: oklch(0.91 0.055 85);
+  --card: oklch(0.29 0.108 19);
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.34 0.115 18);
-  --primary-foreground: oklch(0.96 0.025 80);
-  --secondary: oklch(0.94 0.022 82);
+  --primary: oklch(0.8 0.1 82);
+  --primary-foreground: oklch(0.2 0.075 18);
+  --secondary: oklch(0.25 0.09 18);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.94 0.022 82);
-  --muted-foreground: oklch(0.47 0.07 20);
-  --accent: oklch(0.69 0.085 80);
-  --accent-foreground: oklch(0.25 0.09 18);
+  --muted: oklch(0.25 0.09 18);
+  --muted-foreground: oklch(0.84 0.055 75);
+  --accent: oklch(0.8 0.1 82);
+  --accent-foreground: oklch(0.2 0.075 18);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.69 0.085 80 / 45%);
-  --input: oklch(0.69 0.085 80 / 45%);
-  --ring: oklch(0.69 0.085 80);
-  --wine-deep: oklch(0.2 0.075 18);
-  --wine-rose: oklch(0.42 0.14 18);
+  --border: oklch(0.8 0.1 82 / 40%);
+  --input: oklch(0.8 0.1 82 / 40%);
+  --ring: oklch(0.8 0.1 82);
+  --wine-deep: oklch(0.15 0.06 18);
+  --wine-rose: oklch(0.3 0.11 18);
   --gold-soft: oklch(0.84 0.085 85);
-  --gradient-envelope: radial-gradient(ellipse at 50% 40%, var(--wine-rose), oklch(0.26 0.095 18));
-  --gradient-backdrop: radial-gradient(circle at 50% 30%, oklch(0.3 0.1 18), var(--wine-deep));
-  --shadow-soft: 0 24px 60px -30px color-mix(in oklab, var(--primary) 45%, transparent);
+  --petal: oklch(0.6 0.18 14);
+  --petal-light: oklch(0.8 0.1 8);
+  --gradient-envelope: radial-gradient(ellipse at 50% 40%, var(--wine-rose), oklch(0.17 0.065 18));
+  --gradient-backdrop: radial-gradient(circle at 50% 30%, oklch(0.24 0.09 18), var(--wine-deep));
+  --gradient-card: linear-gradient(180deg, oklch(0.32 0.118 20), oklch(0.25 0.095 18));
+  --shadow-soft: 0 24px 60px -24px oklch(0 0 0 / 0.65);
 }
 
 @layer base {
@@ -103,6 +106,8 @@
 
   body {
     background-color: var(--color-background);
+    background-image: var(--gradient-backdrop);
+    background-attachment: fixed;
     color: var(--color-foreground);
     font-family: var(--font-serif);
     font-size: 1.1875rem;
@@ -135,7 +140,7 @@
     height: 7px;
     background: var(--accent);
     transform: translate(-50%, -50%) rotate(45deg);
-    box-shadow: 0 0 0 5px var(--background);
+    box-shadow: 0 0 0 5px var(--card);
   }
 }
 
@@ -170,7 +175,55 @@
     opacity 1s ease;
 }
 
+.env-card {
+  transition: transform 1.6s cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+@keyframes petal-fall {
+  0% {
+    transform: translate3d(0, -6vh, 0);
+    opacity: 0;
+  }
+  8%,
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--drift, 30px), 106vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes petal-sway {
+  from {
+    transform: translateX(-8px) rotate(-20deg);
+  }
+  to {
+    transform: translateX(8px) rotate(200deg);
+  }
+}
+
+.petal {
+  position: absolute;
+  top: 0;
+  animation: petal-fall var(--dur, 14s) linear var(--delay, 0s) infinite both;
+}
+.petal > span {
+  display: block;
+  width: var(--size, 12px);
+  height: calc(var(--size, 12px) * 1.2);
+  border-radius: 85% 0 85% 0;
+  background: linear-gradient(135deg, var(--petal-light), var(--petal));
+  animation: petal-sway 3.6s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .petals {
+    display: none;
+  }
+  .env-card {
+    transition: none;
+  }
   .reveal,
   [data-open="true"] .reveal {
     animation: none;

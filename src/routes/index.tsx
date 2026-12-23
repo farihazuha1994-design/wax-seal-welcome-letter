@@ -3,6 +3,7 @@ import { useCallback, useState, type CSSProperties, type ReactNode } from "react
 
 import { Envelope } from "@/components/Envelope";
 import { Monogram } from "@/components/Monogram";
+import { Petals } from "@/components/Petals";
 
 const TITLE = "Imran & Muskan — Wedding Invitation";
 const DESCRIPTION =
@@ -64,10 +65,11 @@ function Index() {
   return (
     <>
       <Envelope onOpened={handleOpened} />
+      {open && <Petals />}
 
       <main data-open={open} className="mx-auto max-w-2xl px-4 py-5 text-center sm:py-10">
         <div className="rounded-t-[999px] rounded-b-md border border-primary/80 p-1.5 shadow-(--shadow-soft)">
-          <div className="rounded-t-[999px] rounded-b-sm border border-accent/70 bg-card px-6 pt-24 pb-16 sm:px-14 sm:pt-32 sm:pb-20">
+          <div className="rounded-t-[999px] rounded-b-sm border border-accent/60 bg-(image:--gradient-card) px-6 pt-24 pb-16 sm:px-14 sm:pt-32 sm:pb-20">
             {/* Opening */}
             <header>
               <Reveal i={0}>
@@ -82,7 +84,7 @@ function Index() {
               </Reveal>
 
               <Reveal i={1} className="mt-12">
-                <Monogram title="Imran and Muskan monogram" className="mx-auto h-44 sm:h-52" />
+                <Monogram title="Imran and Muskan monogram" className="mx-auto h-44 text-primary sm:h-52" />
               </Reveal>
 
               <Reveal i={2} className="mt-10">

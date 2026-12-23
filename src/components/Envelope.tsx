@@ -5,9 +5,14 @@ import pocket from "@/assets/envelope-pocket.webp.asset.json";
 import seal from "@/assets/envelope-seal.webp.asset.json";
 import { Monogram } from "@/components/Monogram";
 
-/** Full-screen sealed envelope. Tapping the wax seal opens it and reveals the page beneath. */
+type Stage = "closed" | "opening" | "sliding" | "leaving" | "gone";
+
+/**
+ * Full-screen sealed envelope. Tapping the wax seal lifts the flap, the card slides up out of
+ * the pocket, then the envelope fades away to reveal the page beneath.
+ */
 export function Envelope({ onOpened }: { onOpened: () => void }) {
-  const [stage, setStage] = useState<"closed" | "opening" | "leaving" | "gone">("closed");
+  const [stage, setStage] = useState<Stage>("closed");
 
   useEffect(() => {
     if (stage === "gone") return;
@@ -20,14 +25,18 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
 
   useEffect(() => {
     if (stage === "opening") {
+      const t = setTimeout(() => setStage("sliding"), 1000);
+      return () => clearTimeout(t);
+    }
+    if (stage === "sliding") {
       const t = setTimeout(() => {
         setStage("leaving");
         onOpened();
-      }, 900);
+      }, 1700);
       return () => clearTimeout(t);
     }
     if (stage === "leaving") {
-      const t = setTimeout(() => setStage("gone"), 1400);
+      const t = setTimeout(() => setStage("gone"), 1100);
       return () => clearTimeout(t);
     }
     return undefined;
@@ -45,10 +54,12 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
   };
 
   const opened = stage !== "closed";
+  const slid = stage === "sliding" || stage === "leaving";
   const leaving = stage === "leaving";
 
   return (
     <div
+      data-stage={stage}
       className="env-layer fixed inset-0 z-50 flex justify-center bg-(image:--gradient-backdrop)"
       style={{ opacity: leaving ? 0 : 1, pointerEvents: leaving ? "none" : "auto" }}
     >
@@ -56,11 +67,35 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
         className="relative h-dvh w-full max-w-[460px] overflow-hidden bg-(image:--gradient-envelope) shadow-2xl"
         style={{ perspective: "1200px" }}
       >
+        {/* The card, tucked inside the pocket until the envelope opens */}
+        <div
+          aria-hidden="true"
+          className="env-card absolute inset-x-[7%] top-[12%] z-[5] h-[80%] rounded-t-[999px] rounded-b-md border border-primary/80 p-1.5 shadow-(--shadow-soft)"
+          style={{ transform: slid ? "translateY(-3%)" : "translateY(26%)" }}
+        >
+          <div className="flex h-full flex-col items-center rounded-t-[999px] rounded-b-sm border border-accent/60 bg-(image:--gradient-card) px-4 pt-[9vh] text-center">
+            <p lang="ar" dir="rtl" className="font-arabic text-[1.35rem] leading-loose text-accent">
+              بِسْمِ ٱللَّٰهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+            </p>
+            <Monogram className="mt-[4vh] h-[17vh] text-primary" />
+            <p className="eyebrow mt-[4vh] text-[0.6875rem] text-accent">Wedding Invitation</p>
+            <p className="mt-[2vh] font-script text-[2.6rem] leading-tight">
+              Imran <span className="mx-1.5 text-accent">&amp;</span> Muskan
+            </p>
+            <p className="mt-[2vh] text-base tracking-[0.28em]">10 · 01 · 2027</p>
+          </div>
+        </div>
+
         <div
           className="env-layer pointer-events-none absolute inset-0 z-10"
-          style={{ transform: leaving ? "translateY(60%)" : "none" }}
+          style={{ transform: slid ? "translateY(78%)" : "none" }}
         >
-          <img src={pocket.url} alt="" className="block h-full w-full" fetchPriority="high" />
+          <img
+            src={pocket.url}
+            alt=""
+            className="block h-full w-full brightness-[0.8]"
+            fetchPriority="high"
+          />
         </div>
 
         <div
@@ -70,7 +105,12 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
             opacity: opened ? 0 : 1,
           }}
         >
-          <img src={flap.url} alt="" className="block h-full w-full" fetchPriority="high" />
+          <img
+            src={flap.url}
+            alt=""
+            className="block h-full w-full brightness-[0.8]"
+            fetchPriority="high"
+          />
           <div className="absolute inset-x-0 top-[6%] flex flex-col items-center text-gold-soft">
             <Monogram
               title="Imran and Muskan"
@@ -91,11 +131,11 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
             opacity: opened ? 0 : 1,
           }}
         >
-          <img src={seal.url} alt="" className="block w-full" />
+          <img src={seal.url} alt="" className="block w-full brightness-[0.85]" />
         </button>
 
         <p
-          className="env-layer pointer-events-none absolute inset-x-0 bottom-[11%] z-30 text-center text-xl text-primary-foreground italic"
+          className="env-layer pointer-events-none absolute inset-x-0 bottom-[11%] z-30 text-center text-xl text-gold-soft italic"
           style={{
             opacity: opened ? 0 : undefined,
             animation: opened ? "none" : "breathe 2.4s ease-in-out infinite",
