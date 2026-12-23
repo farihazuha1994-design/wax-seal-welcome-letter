@@ -1,18 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 
 import flap from "@/assets/envelope-flap.webp.asset.json";
 import pocket from "@/assets/envelope-pocket.webp.asset.json";
 import seal from "@/assets/envelope-seal.webp.asset.json";
 import { Monogram } from "@/components/Monogram";
 
-type Stage = "closed" | "opening" | "sliding" | "leaving" | "gone";
+type Stage = "closed" | "opening" | "peek" | "sliding" | "leaving" | "gone";
+
+/** How far (px) the card must be pulled up before it lets go and opens. */
+export const SLIDE_THRESHOLD = 60;
 
 /**
- * Full-screen sealed envelope. Tapping the wax seal lifts the flap, the card slides up out of
- * the pocket, then the envelope fades away to reveal the page beneath.
+ * Full-screen sealed envelope, opened in steps: (1) tapping the wax seal lifts the flap and the
+ * card peeks out, (2) the guest slides the card up out of the pocket, then the envelope fades
+ * away to reveal the page beneath, which the guest scrolls (3).
  */
 export function Envelope({ onOpened }: { onOpened: () => void }) {
   const [stage, setStage] = useState<Stage>("closed");
+  const [pull, setPull] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const startY = useRef(0);
 
   useEffect(() => {
     if (stage === "gone") return;
@@ -25,7 +32,7 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
 
   useEffect(() => {
     if (stage === "opening") {
-      const t = setTimeout(() => setStage("sliding"), 1000);
+      const t = setTimeout(() => setStage("peek"), 1000);
       return () => clearTimeout(t);
     }
     if (stage === "sliding") {
@@ -45,17 +52,31 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
   if (stage === "gone") return null;
 
   const open = () => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      onOpened();
-      setStage("gone");
-      return;
-    }
     setStage("opening");
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (stage !== "peek" || (e.target as Element).closest("button")) return;
+    startY.current = e.clientY;
+    setDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!dragging) return;
+    setPull(Math.max(-320, Math.min(16, e.clientY - startY.current)));
+  };
+  const onPointerEnd = () => {
+    if (!dragging) return;
+    setDragging(false);
+    if (pull <= -SLIDE_THRESHOLD) setStage("sliding");
+    setPull(0);
   };
 
   const opened = stage !== "closed";
   const slid = stage === "sliding" || stage === "leaving";
   const leaving = stage === "leaving";
+  const peek = stage === "peek";
+  const cardShift = slid ? "translateY(-3%)" : peek ? `translateY(calc(20% + ${pull}px))` : "translateY(26%)";
 
   return (
     <div
@@ -64,14 +85,18 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
       style={{ opacity: leaving ? 0 : 1, pointerEvents: leaving ? "none" : "auto" }}
     >
       <div
-        className="relative h-dvh w-full max-w-[460px] overflow-hidden bg-(image:--gradient-envelope) shadow-2xl"
-        style={{ perspective: "1200px" }}
+        className="relative h-dvh w-full max-w-[460px] touch-none overflow-hidden bg-(image:--gradient-envelope) shadow-2xl select-none"
+        style={{ perspective: "1200px", cursor: peek ? (dragging ? "grabbing" : "grab") : undefined }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
       >
         {/* The card, tucked inside the pocket until the envelope opens */}
         <div
           aria-hidden="true"
           className="env-card absolute inset-x-[7%] top-[12%] z-[5] h-[80%] rounded-t-[999px] rounded-b-md border border-primary/80 p-1.5 shadow-(--shadow-soft)"
-          style={{ transform: slid ? "translateY(-3%)" : "translateY(26%)" }}
+          style={{ transform: cardShift, transition: dragging ? "none" : undefined }}
         >
           <div className="flex h-full flex-col items-center rounded-t-[999px] rounded-b-sm border border-accent/60 bg-(image:--gradient-card) px-4 pt-[9vh] text-center">
             <p lang="ar" dir="rtl" className="font-arabic text-[1.35rem] leading-loose text-accent">
@@ -141,8 +166,34 @@ export function Envelope({ onOpened }: { onOpened: () => void }) {
             animation: opened ? "none" : "breathe 2.4s ease-in-out infinite",
           }}
         >
+          <span className="eyebrow mb-1 block text-[0.625rem] not-italic opacity-70">Step 1 of 3</span>
           Tap the seal to open
         </p>
+
+        <button
+          type="button"
+          onClick={() => setStage("sliding")}
+          disabled={!peek}
+          tabIndex={peek ? 0 : -1}
+          aria-hidden={!peek}
+          className="env-layer absolute bottom-[8%] left-1/2 z-30 -translate-x-1/2 cursor-pointer rounded-md px-4 py-2 text-center text-xl text-gold-soft italic focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-soft"
+          style={{ opacity: peek ? 1 : 0, pointerEvents: peek ? "auto" : "none" }}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="nudge-up mx-auto mb-1 h-8 w-8"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M6 11l6-6 6 6M6 18l6-6 6 6" />
+          </svg>
+          <span className="eyebrow mb-1 block text-[0.625rem] not-italic opacity-70">Step 2 of 3</span>
+          Slide the card up
+        </button>
       </div>
     </div>
   );

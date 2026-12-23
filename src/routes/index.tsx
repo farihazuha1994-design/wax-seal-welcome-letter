@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import { Envelope } from "@/components/Envelope";
 import { Monogram } from "@/components/Monogram";
@@ -60,12 +60,46 @@ function Reveal({ i, children, className }: { i: number; children: ReactNode; cl
 
 function Index() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const handleOpened = useCallback(() => setOpen(true), []);
+
+  useEffect(() => {
+    if (!open || scrolled) return;
+    const onScroll = () => {
+      if (window.scrollY > 40) setScrolled(true);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [open, scrolled]);
 
   return (
     <>
       <Envelope onOpened={handleOpened} />
       {open && <Petals />}
+      {open && (
+        <div
+          aria-hidden={scrolled}
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center bg-linear-to-t from-wine-deep from-60% to-transparent pt-16 pb-4"
+          style={{ opacity: scrolled ? 0 : 1, transition: "opacity 0.6s ease" }}
+        >
+          <p className="scroll-hint text-center text-lg text-gold-soft italic">
+            <span className="eyebrow mb-1 block text-[0.625rem] not-italic opacity-70">Step 3 of 3</span>
+            Scroll down to read
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              className="nudge-down mx-auto mt-1 h-6 w-6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </p>
+        </div>
+      )}
 
       <main data-open={open} className="mx-auto max-w-2xl px-4 py-5 text-center sm:py-10">
         <div className="rounded-t-[999px] rounded-b-md border border-primary/80 p-1.5 shadow-(--shadow-soft)">
